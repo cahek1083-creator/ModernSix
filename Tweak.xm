@@ -65,6 +65,33 @@ static void MSStyleDock(UIView *dock) {
     dock.backgroundColor = [UIColor clearColor];
 }
 
+// iOS 6 SBIconView keeps the icon image and its gloss reflection in ivars.
+// Look them up defensively so a missing ivar cannot crash SpringBoard.
+static id MSObjectIvar(id object, const char *name) {
+    if (!object) return nil;
+    Ivar ivar = class_getInstanceVariable(object_getClass(object), name);
+    if (!ivar) return nil;
+    return object_getIvar(object, ivar);
+}
+
+static void MSApplyFlatIconStyle(UIView *iconView) {
+    UIImageView *iconImage = (UIImageView *)MSObjectIvar(iconView, "_iconImageView");
+    UIImageView *reflection = (UIImageView *)MSObjectIvar(iconView, "_reflection");
+
+    if ([iconImage isKindOfClass:[UIImageView class]]) {
+        CGFloat side = MIN(iconImage.bounds.size.width, iconImage.bounds.size.height);
+        if (side > 0.0f) {
+            iconImage.layer.cornerRadius = side * 0.20f;
+            iconImage.layer.masksToBounds = YES;
+        }
+    }
+
+    if ([reflection isKindOfClass:[UIImageView class]]) {
+        reflection.hidden = YES;
+        reflection.alpha = 0.0f;
+    }
+}
+
 @interface SBAwayController : NSObject
 + (id)sharedAwayController;
 - (void)attemptUnlock;
@@ -140,12 +167,18 @@ static void MSStyleDock(UIView *dock) {
 }
 %end
 
-// iOS 6 has no public UIVisualEffectView / system blur API.
-// Use a translucent, rounded glass-style backing instead of claiming real blur.
 %hook SBDockView
 - (void)layoutSubviews {
     %orig;
     MSStyleDock(self);
+}
+%end
+
+// iOS 6 icon views are reused by SpringBoard; reapply styling after each layout.
+%hook SBIconView
+- (void)layoutSubviews {
+    %orig;
+    MSApplyFlatIconStyle(self);
 }
 %end
 
