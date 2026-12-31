@@ -4,10 +4,11 @@
 #import <objc/runtime.h>
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
+#import <MediaPlayer/MediaPlayer.h>
 
 static char MSUnlockPanKey;
 static char MSPromptLabelKey;
-static char MSDockGlassKey;
+static char MSDockGlassKey;\nstatic char MSControlPanKey;\nstatic char MSControlPanelKey;
 
 static BOOL MSPreference(NSString *key, BOOL fallback) {
     CFPropertyListRef value = CFPreferencesCopyAppValue((CFStringRef)key, CFSTR("com.modernsix.tweak"));
@@ -109,7 +110,124 @@ static void MSApplyFlatIconStyle(UIView *iconView) {
     }
 }
 
-@interface SBAwayController : NSObject
+
+static void MSControlButton(UIView *panel, NSString *title, CGFloat x, CGFloat y,
+                            SEL action, id target) {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.frame = CGRectMake(x, y, 82.0f, 42.0f);
+    button.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
+    button.layer.cornerRadius = 8.0f;
+    button.layer.borderWidth = 1.0f;
+    button.layer.borderColor = [[UIColor colorWithWhite:1.0 alpha:0.22] CGColor];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont boldSystemFontOfSize:12.0f];
+    [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+    [panel addSubview:button];
+}
+
+@interface MSControlPanel : UIView
+@property(nonatomic, retain) UISlider *brightness;
+@property(nonatomic, retain) UILabel *trackLabel;
+- (void)brightnessChanged:(UISlider *)slider;
+- (void)musicPlayPause;
+- (void)musicNext;
+- (void)musicPrevious;
+- (void)closePanel;
+@end
+
+@implementation MSControlPanel
+@synthesize brightness = _brightness;
+@synthesize trackLabel = _trackLabel;
+
+- (id)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = [UIColor colorWithWhite:0.12 alpha:0.88];
+        self.layer.cornerRadius = 14.0f;
+        self.layer.borderWidth = 1.0f;
+        self.layer.borderColor = [[UIColor colorWithWhite:1.0 alpha:0.28] CGColor];
+        self.clipsToBounds = YES;
+
+        UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(12, 10, frame.size.width - 24, 25)];
+        heading.text = @"Control Center";
+        heading.textColor = [UIColor whiteColor];
+        heading.backgroundColor = [UIColor clearColor];
+        heading.font = [UIFont boldSystemFontOfSize:18];
+        [self addSubview:heading];
+        [heading release];
+
+        UILabel *brightnessTitle = [[UILabel alloc] initWithFrame:CGRectMake(14, 43, 100, 20)];
+        brightnessTitle.text = @"Яркость";
+        brightnessTitle.textColor = [UIColor whiteColor];
+        brightnessTitle.backgroundColor = [UIColor clearColor];
+        brightnessTitle.font = [UIFont systemFontOfSize:13];
+        [self addSubview:brightnessTitle];
+        [brightnessTitle release];
+
+        _brightness = [[UISlider alloc] initWithFrame:CGRectMake(14, 65, frame.size.width - 28, 30)];
+        _brightness.minimumValue = 0.05f;
+        _brightness.maximumValue = 1.0f;
+        _brightness.value = [UIScreen mainScreen].brightness;
+        [_brightness addTarget:self action:@selector(brightnessChanged:) forControlEvents:UIControlEventValueChanged];
+        [self addSubview:_brightness];
+
+        CGFloat start = 12.0f;
+        CGFloat gap = (frame.size.width - 24.0f - 3.0f * 82.0f) / 2.0f;
+        MSControlButton(self, @"Назад", start, 110, @selector(musicPrevious), self);
+        MSControlButton(self, @"Play / Pause", start + 82 + gap, 110, @selector(musicPlayPause), self);
+        MSControlButton(self, @"Далее", start + 2 * (82 + gap), 110, @selector(musicNext), self);
+
+        _trackLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 162, frame.size.width - 24, 22)];
+        _trackLabel.text = @"Управление музыкой";
+        _trackLabel.textColor = [UIColor colorWithWhite:1 alpha:0.8];
+        _trackLabel.backgroundColor = [UIColor clearColor];
+        _trackLabel.font = [UIFont systemFontOfSize:12];
+        _trackLabel.textAlignment = UITextAlignmentCenter;
+        [self addSubview:_trackLabel];
+
+        UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
+        close.frame = CGRectMake(frame.size.width - 74, frame.size.height - 38, 62, 28);
+        [close setTitle:@"Закрыть" forState:UIControlStateNormal];
+        close.titleLabel.font = [UIFont systemFontOfSize:12];
+        [close addTarget:self action:@selector(closePanel) forControlEvents:UIControlEventTouchUpInside];
+        [self addSubview:close];
+    }
+    return self;
+}
+- (void)brightnessChanged:(UISlider *)slider {
+    [UIScreen mainScreen].brightness = slider.value;
+}
+- (void)musicPlayPause { [[MPMusicPlayerController systemMusicPlayer] play]; }
+- (void)musicNext { [[MPMusicPlayerController systemMusicPlayer] skipToNextItem]; }
+- (void)musicPrevious { [[MPMusicPlayerController systemMusicPlayer] skipToPreviousItem]; }
+- (void)closePanel { [UIView animateWithDuration:0.25 animations:^{ self.alpha = 0.0f; } completion:^(BOOL done) { [self removeFromSuperview]; }]; }
+- (void)dealloc {
+    [_brightness release];
+    [_trackLabel release];
+    [super dealloc];
+}
+@end
+
+static void MSToggleControlPanel(UIView *host) {
+    if (!MSPreference(@"controlCenter", YES)) return;
+    MSControlPanel *panel = objc_getAssociatedObject(host, &MSControlPanelKey);
+    if (panel && panel.superview) {
+        [panel removeFromSuperview];
+        objc_setAssociatedObject(host, &MSControlPanelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    CGFloat width = MIN(host.bounds.size.width - 24.0f, 340.0f);
+    CGFloat height = 220.0f;
+    panel = [[MSControlPanel alloc] initWithFrame:CGRectMake((host.bounds.size.width - width) / 2.0f,
+                                                             host.bounds.size.height - height - 12.0f,
+                                                             width, height)];
+    panel.alpha = 0.0f;
+    [host addSubview:panel];
+    objc_setAssociatedObject(host, &MSControlPanelKey, panel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [UIView animateWithDuration:0.25 animations:^{ panel.alpha = 1.0f; }];
+    [panel release];
+}
+\n@interface SBAwayController : NSObject
 + (id)sharedAwayController;
 - (void)attemptUnlock;
 - (BOOL)isLocked;
@@ -188,6 +306,31 @@ static void MSApplyFlatIconStyle(UIView *iconView) {
     if ([controller respondsToSelector:@selector(attemptUnlock)]) {
         [controller attemptUnlock];
     }
+}
+%end
+
+%hook SBIconController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    UIView *host = [self view];
+    if (!objc_getAssociatedObject(host, &MSControlPanKey)) {
+        UISwipeGestureRecognizer *swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:host action:@selector(ms_controlCenterSwipe:)];
+        swipe.direction = UISwipeGestureRecognizerDirectionUp;
+        // A private selector on the view is avoided; use a small target object below instead.
+        [swipe release];
+        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(ms_controlCenterPan:)];
+        pan.minimumNumberOfTouches = 1;
+        pan.maximumNumberOfTouches = 1;
+        [host addGestureRecognizer:pan];
+        objc_setAssociatedObject(host, &MSControlPanKey, pan, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [pan release];
+    }
+}
+%new
+- (void)ms_controlCenterPan:(UIPanGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateEnded) return;
+    CGPoint p = [gesture translationInView:[self view]];
+    if (p.y < -70.0f && fabs(p.y) > fabs(p.x) * 1.2f) MSToggleControlPanel([self view]);
 }
 %end
 
