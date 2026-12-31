@@ -1,0 +1,9 @@
+{
+    entry = {
+        bundle = ModernSixPrefs;
+        cell = PSLinkCell;
+        detail = MSRootListController;
+        icon = ModernSix.png;
+        label = ModernSix;
+    };
+}
