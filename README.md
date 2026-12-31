@@ -1,5 +1,11 @@
 # ModernSix
 
+## 0.7.0 Settings pane
+- Adds a dedicated ModernSix page to the iOS Settings app through PreferenceLoader.
+- Includes switches for flat icons, gloss removal, icon rounding, glass dock, bold lock-screen clock, and swipe-up unlock.
+- SpringBoard reads the saved preferences when the corresponding views lay out.
+- Requires PreferenceLoader in addition to MobileSubstrate.
+
 A SpringBoard visual-modernization tweak for **iPod touch 4G / iOS 6.1.6 (10B500)**.
 
 ## Target
