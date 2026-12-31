@@ -16,15 +16,12 @@ On a Mac or Linux machine with Theos and an iOS 6-compatible SDK:
 make clean package
 ```
 
-The package is written to `packages/`.
+## 0.4.0 lock-screen changes
+- Boldens clock labels that match a digital time pattern.
+- Hides the legacy `SBAwayLockBar` slider.
+- Adds an upward pan gesture to `SBAwayView`; an upward movement of at least 65 points calls `SBAwayController -attemptUnlock`, the iOS 6 unlock flow.
 
-## Installation safety
-Install only on a jailbroken test device. Keep a way to enter Safe Mode or uninstall the package before testing. This project has not yet been compiled or tested on the target iPod.
+## Safety and testing
+This is experimental and has **not** been compiled or tested on the target iPod touch. Keep a way to enter MobileSubstrate Safe Mode and uninstall the package. Test first with a known passcode and verify that the passcode screen still appears. If the gesture fails, reboot into Safe Mode and remove ModernSix.
 
-## Development status
-- **0.1.0** — initial package scaffold and SpringBoard load check.
-- **0.2.1** — iOS 6-only SpringBoard appearance pass.
-- **0.3.0** — attempts to bold digital-clock UILabels inside the iOS 6 `SBAwayView` and changes the `SBAwayLockBar` prompt to “Смахните вверх, чтобы открыть”.
-
-### Important limitation
-The stock iOS 6 horizontal unlock control remains active in this version. Changing its prompt does **not** convert the unlock gesture to an upward swipe, and the slider graphics are not yet removed. A real upward-swipe replacement needs a separately implemented gesture and a verified call into the iOS 6 unlock path; hiding the original control before that works would risk leaving the device difficult to unlock.
+The gesture implementation uses private iOS 6 SpringBoard classes and must be validated on iOS 6.1.6. It is not claimed to be production-safe yet.
