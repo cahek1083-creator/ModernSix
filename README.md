@@ -31,6 +31,6 @@ Keep a way to enter Safe Mode or uninstall the package before testing. Do not in
 ## Development status
 
 - **0.1.0** — initial package scaffold and SpringBoard load check.
-- **0.2.0** — adds a conservative blue accent appearance pass for UIKit navigation bars, toolbars, tab bars, and segmented controls in SpringBoard.
+- **0.2.1** — limits the appearance pass to SpringBoard on iOS 6 and adds an explicit GCD import.
 
 This is an early test build. It does not yet replace icon artwork, redesign the dock, or change folder layout. Those require separate SpringBoard-specific work and device testing.
