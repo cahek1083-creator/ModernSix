@@ -8,7 +8,9 @@
 
 static char MSUnlockPanKey;
 static char MSPromptLabelKey;
-static char MSDockGlassKey;\nstatic char MSControlPanKey;\nstatic char MSControlPanelKey;
+static char MSDockGlassKey;
+static char MSControlPanKey;
+static char MSControlPanelKey;
 
 static BOOL MSPreference(NSString *key, BOOL fallback) {
     CFPropertyListRef value = CFPreferencesCopyAppValue((CFStringRef)key, CFSTR("com.modernsix.tweak"));
@@ -227,7 +229,8 @@ static void MSToggleControlPanel(UIView *host) {
     [UIView animateWithDuration:0.25 animations:^{ panel.alpha = 1.0f; }];
     [panel release];
 }
-\n@interface SBAwayController : NSObject
+
+@interface SBAwayController : NSObject
 + (id)sharedAwayController;
 - (void)attemptUnlock;
 - (BOOL)isLocked;
