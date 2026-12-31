@@ -16,7 +16,13 @@ On a Mac or Linux machine with Theos and an iOS 6-compatible SDK:
 make clean package
 ```
 
-## 0.5.0 dock styling
+## 0.6.0 icon styling
+- Hooks SpringBoard's `SBIconView` layout and reapplies styling to reused icon views.
+- Attempts to hide the separate `_reflection` gloss overlay when present.
+- Applies a modern rounded mask to the icon image view without replacing app icon artwork.
+- Because SpringBoard private ivars can differ between builds, the icon treatment is defensive and still needs verification on iOS 6.1.6.
+
+## Dock
 - Adds a translucent rounded glass-style backing to `SBDockView`.
 - Adds a subtle light border and 15-point corner radius.
 - iOS 6 has no public system blur API, so this is a translucent glass imitation, not a true live blur.
@@ -27,4 +33,4 @@ make clean package
 - The gesture uses private SpringBoard APIs and is experimental.
 
 ## Safety and testing
-This project has **not** been compiled or tested on the target iPod touch. Keep a way to enter MobileSubstrate Safe Mode and uninstall the package. Test on a device with a known passcode before relying on the custom unlock gesture. Private class names and method availability must be verified on iOS 6.1.6.
+This project has **not** been compiled or tested on the target iPod touch. Keep a way to enter MobileSubstrate Safe Mode and uninstall the package. Test on a device with a known passcode before relying on the custom unlock gesture. Private class names and ivar availability must be verified on iOS 6.1.6.
