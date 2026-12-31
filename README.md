@@ -1,5 +1,9 @@
 # ModernSix
 
+## 0.8.1 source cleanup
+- Fixes malformed escaped newline characters in `Tweak.xm` that would prevent the source from compiling.
+- This is a source-level correction only; the package has not yet been built or tested on-device.
+
 ## 0.8.0 Control Center prototype
 - Adds an experimental bottom Control Center panel, opened with an upward swipe on the SpringBoard home screen.
 - Includes a working screen-brightness slider and previous / play-pause / next controls for the system music player.
