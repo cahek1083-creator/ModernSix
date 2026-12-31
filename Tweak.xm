@@ -2,10 +2,12 @@
 #import <Foundation/Foundation.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 #import <math.h>
 
 static char MSUnlockPanKey;
 static char MSPromptLabelKey;
+static char MSDockGlassKey;
 
 static UIColor *MSAccentColor(void) {
     return [UIColor colorWithRed:0.12 green:0.48 blue:0.88 alpha:1.0];
@@ -43,6 +45,26 @@ static void MSBoldClockLabels(UIView *view) {
     }
 }
 
+static void MSStyleDock(UIView *dock) {
+    UIView *glass = objc_getAssociatedObject(dock, &MSDockGlassKey);
+    if (!glass) {
+        glass = [[UIView alloc] initWithFrame:dock.bounds];
+        glass.userInteractionEnabled = NO;
+        glass.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.20];
+        glass.layer.cornerRadius = 15.0f;
+        glass.layer.borderWidth = 1.0f;
+        glass.layer.borderColor = [[UIColor colorWithWhite:1.0 alpha:0.38] CGColor];
+        glass.layer.masksToBounds = YES;
+        [dock insertSubview:glass atIndex:0];
+        objc_setAssociatedObject(dock, &MSDockGlassKey, glass,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [glass release];
+    }
+    glass.frame = dock.bounds;
+    [dock sendSubviewToBack:glass];
+    dock.backgroundColor = [UIColor clearColor];
+}
+
 @interface SBAwayController : NSObject
 + (id)sharedAwayController;
 - (void)attemptUnlock;
@@ -56,8 +78,9 @@ static void MSBoldClockLabels(UIView *view) {
 @interface SBAwayLockBar : UIView
 @end
 
-// Hide only the legacy slider view. The upward gesture below replaces its
-// interaction and asks the original iOS 6 away controller to begin unlocking.
+@interface SBDockView : UIView
+@end
+
 %hook SBAwayLockBar
 - (void)layoutSubviews {
     %orig;
@@ -106,17 +129,23 @@ static void MSBoldClockLabels(UIView *view) {
 %new
 - (void)ms_handleSwipeUp:(UIPanGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateEnded) return;
-
     CGPoint movement = [gesture translationInView:self];
     if (movement.y > -65.0 || fabs(movement.y) < fabs(movement.x) * 1.25) return;
 
     SBAwayController *controller = [%c(SBAwayController) sharedAwayController];
     if (![controller isLocked]) return;
-
-    // attemptUnlock follows the stock iOS 6 unlock flow, including passcode UI.
     if ([controller respondsToSelector:@selector(attemptUnlock)]) {
         [controller attemptUnlock];
     }
+}
+%end
+
+// iOS 6 has no public UIVisualEffectView / system blur API.
+// Use a translucent, rounded glass-style backing instead of claiming real blur.
+%hook SBDockView
+- (void)layoutSubviews {
+    %orig;
+    MSStyleDock(self);
 }
 %end
 
@@ -126,7 +155,7 @@ static void MSBoldClockLabels(UIView *view) {
         NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
         if ([bundleID isEqualToString:@"com.apple.springboard"] &&
             [version hasPrefix:@"6."]) {
-            NSLog(@"[ModernSix] Lock screen swipe-up enabled on iOS %@", version);
+            NSLog(@"[ModernSix] Loaded on SpringBoard (iOS %@)", version);
             dispatch_async(dispatch_get_main_queue(), ^{
                 MSApplyAppearance();
             });
