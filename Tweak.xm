@@ -1,9 +1,9 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <dispatch/dispatch.h>
+#import <objc/runtime.h>
 
-// ModernSix 0.3.0 — iOS 6 lock-screen typography and prompt.
-// This intentionally leaves the stock unlock control operational.
+static char MSUnlockPanKey;
 
 static UIColor *MSAccentColor(void) {
     return [UIColor colorWithRed:0.12 green:0.48 blue:0.88 alpha:1.0];
@@ -15,11 +15,8 @@ static void MSApplyAppearance(void) {
     [[UIToolbar appearance] setTintColor:accent];
     [[UITabBar appearance] setTintColor:accent];
     [[UISegmentedControl appearance] setTintColor:accent];
-    NSLog(@"[ModernSix] Applied iOS 6-compatible accent styling");
 }
 
-// The iOS 6 lock screen is hosted by SBAwayView. Only bold UILabels
-// whose content has the shape of a digital clock (H:MM / HH:MM).
 static BOOL MSLooksLikeClock(NSString *value) {
     if (![value isKindOfClass:[NSString class]]) return NO;
     NSArray *parts = [value componentsSeparatedByString:@":"];
@@ -44,26 +41,61 @@ static void MSBoldClockLabels(UIView *view) {
     }
 }
 
+@interface SBAwayController : NSObject
++ (id)sharedAwayController;
+- (void)attemptUnlock;
+- (BOOL)isLocked;
+@end
+
 @interface SBAwayView : UIView
+- (void)ms_handleSwipeUp:(UIPanGestureRecognizer *)gesture;
 @end
 
 @interface SBAwayLockBar : UIView
-- (void)setFontSize:(float)size;
 @end
+
+// Hide only the legacy slider view. The upward gesture below replaces its
+// interaction and asks the original iOS 6 away controller to begin unlocking.
+%hook SBAwayLockBar
+- (void)layoutSubviews {
+    %orig;
+    self.hidden = YES;
+}
+%end
 
 %hook SBAwayView
 - (void)layoutSubviews {
     %orig;
     MSBoldClockLabels(self);
-}
-%end
 
-// SBAwayLockBar is the iOS 6 slide-to-unlock control.
-// Change its prompt, but do not hide or disable its touch mechanism.
-%hook SBAwayLockBar
-- (void)_setLabel:(id)label {
-    %orig(@"Смахните вверх, чтобы открыть");
-    [self setFontSize:16.0f];
+    if (!objc_getAssociatedObject(self, &MSUnlockPanKey)) {
+        UIPanGestureRecognizer *pan =
+            [[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                    action:@selector(ms_handleSwipeUp:)];
+        pan.minimumNumberOfTouches = 1;
+        pan.maximumNumberOfTouches = 1;
+        pan.cancelsTouchesInView = YES;
+        [self addGestureRecognizer:pan];
+        objc_setAssociatedObject(self, &MSUnlockPanKey, pan,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [pan release];
+    }
+}
+
+%new
+- (void)ms_handleSwipeUp:(UIPanGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateEnded) return;
+
+    CGPoint movement = [gesture translationInView:self];
+    if (movement.y > -65.0 || fabs(movement.y) < fabs(movement.x) * 1.25) return;
+
+    SBAwayController *controller = [%c(SBAwayController) sharedAwayController];
+    if (![controller isLocked]) return;
+
+    // attemptUnlock follows the stock iOS 6 unlock flow, including passcode UI.
+    if ([controller respondsToSelector:@selector(attemptUnlock)]) {
+        [controller attemptUnlock];
+    }
 }
 %end
 
@@ -73,7 +105,7 @@ static void MSBoldClockLabels(UIView *view) {
         NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
         if ([bundleID isEqualToString:@"com.apple.springboard"] &&
             [version hasPrefix:@"6."]) {
-            NSLog(@"[ModernSix] Loaded on SpringBoard (iOS %@)", version);
+            NSLog(@"[ModernSix] Lock screen swipe-up enabled on iOS %@", version);
             dispatch_async(dispatch_get_main_queue(), ^{
                 MSApplyAppearance();
             });
