@@ -5,6 +5,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = ModernSix
 ModernSix_FILES = Tweak.xm
+ModernSix_CFLAGS = -fblocks
 ModernSix_FRAMEWORKS = UIKit Foundation MediaPlayer
 
 BUNDLE_NAME = ModernSixPrefs
