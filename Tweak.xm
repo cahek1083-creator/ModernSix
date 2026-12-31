@@ -9,6 +9,14 @@ static char MSUnlockPanKey;
 static char MSPromptLabelKey;
 static char MSDockGlassKey;
 
+static BOOL MSPreference(NSString *key, BOOL fallback) {
+    CFPropertyListRef value = CFPreferencesCopyAppValue((CFStringRef)key, CFSTR("com.modernsix.tweak"));
+    if (!value) return fallback;
+    BOOL enabled = [(id)value boolValue];
+    CFRelease(value);
+    return enabled;
+}
+
 static UIColor *MSAccentColor(void) {
     return [UIColor colorWithRed:0.12 green:0.48 blue:0.88 alpha:1.0];
 }
@@ -34,6 +42,7 @@ static BOOL MSLooksLikeClock(NSString *value) {
 }
 
 static void MSBoldClockLabels(UIView *view) {
+    if (!MSPreference(@"boldClock", YES)) return;
     for (UIView *child in [view subviews]) {
         if ([child isKindOfClass:[UILabel class]]) {
             UILabel *label = (UILabel *)child;
@@ -46,6 +55,13 @@ static void MSBoldClockLabels(UIView *view) {
 }
 
 static void MSStyleDock(UIView *dock) {
+    if (!MSPreference(@"glassDock", YES)) {
+        UIView *existing = objc_getAssociatedObject(dock, &MSDockGlassKey);
+        [existing removeFromSuperview];
+        objc_setAssociatedObject(dock, &MSDockGlassKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        dock.backgroundColor = [UIColor clearColor];
+        return;
+    }
     UIView *glass = objc_getAssociatedObject(dock, &MSDockGlassKey);
     if (!glass) {
         glass = [[UIView alloc] initWithFrame:dock.bounds];
@@ -75,20 +91,21 @@ static id MSObjectIvar(id object, const char *name) {
 }
 
 static void MSApplyFlatIconStyle(UIView *iconView) {
+    BOOL flat = MSPreference(@"flatIcons", YES);
+    BOOL rounded = MSPreference(@"roundedIcons", YES);
+    BOOL hideGloss = MSPreference(@"hideGloss", YES);
     UIImageView *iconImage = (UIImageView *)MSObjectIvar(iconView, "_iconImageView");
     UIImageView *reflection = (UIImageView *)MSObjectIvar(iconView, "_reflection");
 
     if ([iconImage isKindOfClass:[UIImageView class]]) {
         CGFloat side = MIN(iconImage.bounds.size.width, iconImage.bounds.size.height);
-        if (side > 0.0f) {
-            iconImage.layer.cornerRadius = side * 0.20f;
-            iconImage.layer.masksToBounds = YES;
-        }
+        iconImage.layer.cornerRadius = (flat && rounded && side > 0.0f) ? side * 0.20f : 0.0f;
+        iconImage.layer.masksToBounds = (flat && rounded);
     }
 
     if ([reflection isKindOfClass:[UIImageView class]]) {
-        reflection.hidden = YES;
-        reflection.alpha = 0.0f;
+        reflection.hidden = (flat && hideGloss);
+        reflection.alpha = (flat && hideGloss) ? 0.0f : 1.0f;
     }
 }
 
@@ -111,7 +128,7 @@ static void MSApplyFlatIconStyle(UIView *iconView) {
 %hook SBAwayLockBar
 - (void)layoutSubviews {
     %orig;
-    self.hidden = YES;
+    self.hidden = MSPreference(@"swipeUnlock", YES);
 }
 %end
 
@@ -120,7 +137,12 @@ static void MSApplyFlatIconStyle(UIView *iconView) {
     %orig;
     MSBoldClockLabels(self);
 
+    BOOL swipeEnabled = MSPreference(@"swipeUnlock", YES);
     UILabel *prompt = objc_getAssociatedObject(self, &MSPromptLabelKey);
+    if (!swipeEnabled) {
+        prompt.hidden = YES;
+        return;
+    }
     if (!prompt) {
         prompt = [[UILabel alloc] initWithFrame:CGRectZero];
         prompt.text = @"Смахните вверх, чтобы открыть";
@@ -136,6 +158,7 @@ static void MSApplyFlatIconStyle(UIView *iconView) {
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [prompt release];
     }
+    prompt.hidden = NO;
     prompt.frame = CGRectMake(8.0f, self.bounds.size.height - 48.0f,
                               self.bounds.size.width - 16.0f, 28.0f);
 
@@ -155,6 +178,7 @@ static void MSApplyFlatIconStyle(UIView *iconView) {
 
 %new
 - (void)ms_handleSwipeUp:(UIPanGestureRecognizer *)gesture {
+    if (!MSPreference(@"swipeUnlock", YES)) return;
     if (gesture.state != UIGestureRecognizerStateEnded) return;
     CGPoint movement = [gesture translationInView:self];
     if (movement.y > -65.0 || fabs(movement.y) < fabs(movement.x) * 1.25) return;
