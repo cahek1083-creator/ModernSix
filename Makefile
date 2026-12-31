@@ -7,4 +7,11 @@ TWEAK_NAME = ModernSix
 ModernSix_FILES = Tweak.xm
 ModernSix_FRAMEWORKS = UIKit Foundation
 
+BUNDLE_NAME = ModernSixPrefs
+ModernSixPrefs_FILES = MSRootListController.m
+ModernSixPrefs_FRAMEWORKS = UIKit
+ModernSixPrefs_PRIVATE_FRAMEWORKS = Preferences
+ModernSixPrefs_INSTALL_PATH = /Library/PreferenceBundles
+
 include $(THEOS_MAKE_PATH)/tweak.mk
+include $(THEOS_MAKE_PATH)/bundle.mk
