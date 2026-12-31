@@ -16,12 +16,15 @@ On a Mac or Linux machine with Theos and an iOS 6-compatible SDK:
 make clean package
 ```
 
-## 0.4.0 lock-screen changes
-- Boldens clock labels that match a digital time pattern.
-- Hides the legacy `SBAwayLockBar` slider.
-- Adds an upward pan gesture to `SBAwayView`; an upward movement of at least 65 points calls `SBAwayController -attemptUnlock`, the iOS 6 unlock flow.
+## 0.5.0 dock styling
+- Adds a translucent rounded glass-style backing to `SBDockView`.
+- Adds a subtle light border and 15-point corner radius.
+- iOS 6 has no public system blur API, so this is a translucent glass imitation, not a true live blur.
+
+## Lock screen
+- Attempts to bold digital-clock labels.
+- Hides the stock `SBAwayLockBar` and adds a swipe-up gesture plus Russian prompt.
+- The gesture uses private SpringBoard APIs and is experimental.
 
 ## Safety and testing
-This is experimental and has **not** been compiled or tested on the target iPod touch. Keep a way to enter MobileSubstrate Safe Mode and uninstall the package. Test first with a known passcode and verify that the passcode screen still appears. If the gesture fails, reboot into Safe Mode and remove ModernSix.
-
-The gesture implementation uses private iOS 6 SpringBoard classes and must be validated on iOS 6.1.6. It is not claimed to be production-safe yet.
+This project has **not** been compiled or tested on the target iPod touch. Keep a way to enter MobileSubstrate Safe Mode and uninstall the package. Test on a device with a known passcode before relying on the custom unlock gesture. Private class names and method availability must be verified on iOS 6.1.6.
