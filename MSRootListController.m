@@ -73,6 +73,19 @@
         [swipe setProperty:@"com.modernsix.tweak" forKey:@"defaults"];
         [items addObject:swipe];
 
+
+        PSSpecifier *ccGroup = [PSSpecifier groupSpecifierWithName:@"Control Center"];
+        [items addObject:ccGroup];
+
+        PSSpecifier *cc = [PSSpecifier preferenceSpecifierNamed:@"Включить Control Center"
+            target:self set:@selector(setPreferenceValue:specifier:)
+            get:@selector(readPreferenceValue:) detail:nil
+            cell:PSSwitchCell edit:nil];
+        [cc setProperty:@"controlCenter" forKey:@"key"];
+        [cc setProperty:@YES forKey:@"default"];
+        [cc setProperty:@"com.modernsix.tweak" forKey:@"defaults"];
+        [items addObject:cc];
+
         _specifiers = [items copy];
     }
     return _specifiers;
