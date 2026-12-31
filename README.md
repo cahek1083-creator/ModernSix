@@ -1,8 +1,11 @@
 # ModernSix
 
-## 0.8.1 source cleanup
-- Fixes malformed escaped newline characters in `Tweak.xm` that would prevent the source from compiling.
-- This is a source-level correction only; the package has not yet been built or tested on-device.
+## 0.8.1 build preparation
+- Fixes malformed escaped newline characters in `Tweak.xm`.
+- Enables compiler support for Objective-C blocks used by the panel animation.
+- Places the PreferenceLoader entry plist in the package layout so the Settings pane can be discovered after installation.
+- Adds a GitHub Actions workflow to build a Debian package with Theos and publish it as a workflow artifact.
+- A successful CI build and device test are still required before treating the package as install-ready.
 
 ## 0.8.0 Control Center prototype
 - Adds an experimental bottom Control Center panel, opened with an upward swipe on the SpringBoard home screen.
