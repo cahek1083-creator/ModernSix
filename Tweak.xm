@@ -2,8 +2,10 @@
 #import <Foundation/Foundation.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 static char MSUnlockPanKey;
+static char MSPromptLabelKey;
 
 static UIColor *MSAccentColor(void) {
     return [UIColor colorWithRed:0.12 green:0.48 blue:0.88 alpha:1.0];
@@ -67,6 +69,25 @@ static void MSBoldClockLabels(UIView *view) {
 - (void)layoutSubviews {
     %orig;
     MSBoldClockLabels(self);
+
+    UILabel *prompt = objc_getAssociatedObject(self, &MSPromptLabelKey);
+    if (!prompt) {
+        prompt = [[UILabel alloc] initWithFrame:CGRectZero];
+        prompt.text = @"Смахните вверх, чтобы открыть";
+        prompt.font = [UIFont systemFontOfSize:16.0f];
+        prompt.textColor = [UIColor whiteColor];
+        prompt.backgroundColor = [UIColor clearColor];
+        prompt.textAlignment = UITextAlignmentCenter;
+        prompt.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.65];
+        prompt.shadowOffset = CGSizeMake(0.0f, 1.0f);
+        prompt.userInteractionEnabled = NO;
+        [self addSubview:prompt];
+        objc_setAssociatedObject(self, &MSPromptLabelKey, prompt,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [prompt release];
+    }
+    prompt.frame = CGRectMake(8.0f, self.bounds.size.height - 48.0f,
+                              self.bounds.size.width - 16.0f, 28.0f);
 
     if (!objc_getAssociatedObject(self, &MSUnlockPanKey)) {
         UIPanGestureRecognizer *pan =
