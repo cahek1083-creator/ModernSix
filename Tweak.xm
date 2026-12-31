@@ -1,8 +1,9 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
+#import <dispatch/dispatch.h>
 
-// ModernSix 0.2.0: conservative UIKit appearance pass.
-// Only uses public UIKit appearance APIs available on iOS 6.
+// ModernSix 0.2.1: conservative UIKit appearance pass.
+// Keep this limited to SpringBoard on iOS 6.
 
 static UIColor *MSAccentColor(void) {
     return [UIColor colorWithRed:0.12 green:0.48 blue:0.88 alpha:1.0];
@@ -11,7 +12,6 @@ static UIColor *MSAccentColor(void) {
 static void MSApplyAppearance(void) {
     UIColor *accent = MSAccentColor();
 
-    // These appearance proxies are supported by the iOS 6 UIKit SDK.
     [[UINavigationBar appearance] setTintColor:accent];
     [[UIToolbar appearance] setTintColor:accent];
     [[UITabBar appearance] setTintColor:accent];
@@ -22,9 +22,12 @@ static void MSApplyAppearance(void) {
 
 %ctor {
     @autoreleasepool {
-        if ([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.springboard"]) {
-            NSLog(@"[ModernSix] Loaded on SpringBoard (iOS %@)",
-                  [[UIDevice currentDevice] systemVersion]);
+        NSString *version = [[UIDevice currentDevice] systemVersion];
+        NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
+
+        if ([bundleID isEqualToString:@"com.apple.springboard"] &&
+            [version hasPrefix:@"6."]) {
+            NSLog(@"[ModernSix] Loaded on SpringBoard (iOS %@)", version);
             dispatch_async(dispatch_get_main_queue(), ^{
                 MSApplyAppearance();
             });
