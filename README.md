@@ -1,5 +1,13 @@
 # ModernSix
 
+## 0.8.0 Control Center prototype
+- Adds an experimental bottom Control Center panel, opened with an upward swipe on the SpringBoard home screen.
+- Includes a working screen-brightness slider and previous / play-pause / next controls for the system music player.
+- Adds an enable/disable switch to the ModernSix Settings pane.
+- Wi-Fi, Bluetooth, Airplane Mode, and rotation-lock switches are not included yet; these need verified iOS 6-specific system APIs.
+- The panel is a custom dark translucent surface, not a true live blur.
+
+
 ## 0.7.0 Settings pane
 - Adds a dedicated ModernSix page to the iOS Settings app through PreferenceLoader.
 - Includes switches for flat icons, gloss removal, icon rounding, glass dock, bold lock-screen clock, and swipe-up unlock.
