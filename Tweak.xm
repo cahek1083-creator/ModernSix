@@ -197,7 +197,7 @@ static void MSControlButton(UIView *panel, NSString *title, CGFloat x, CGFloat y
 - (void)brightnessChanged:(UISlider *)slider {
     [UIScreen mainScreen].brightness = slider.value;
 }
-- (void)musicPlayPause { [[MPMusicPlayerController systemMusicPlayer] play]; }
+- (void)musicPlayPause { MPMusicPlayerController *player = [MPMusicPlayerController systemMusicPlayer]; if (player.playbackState == MPMusicPlaybackStatePlaying) [player pause]; else [player play]; }
 - (void)musicNext { [[MPMusicPlayerController systemMusicPlayer] skipToNextItem]; }
 - (void)musicPrevious { [[MPMusicPlayerController systemMusicPlayer] skipToPreviousItem]; }
 - (void)closePanel { [UIView animateWithDuration:0.25 animations:^{ self.alpha = 0.0f; } completion:^(BOOL done) { [self removeFromSuperview]; }]; }
@@ -314,23 +314,16 @@ static void MSToggleControlPanel(UIView *host) {
     %orig;
     UIView *host = [self view];
     if (!objc_getAssociatedObject(host, &MSControlPanKey)) {
-        UISwipeGestureRecognizer *swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:host action:@selector(ms_controlCenterSwipe:)];
+        UISwipeGestureRecognizer *swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(ms_controlCenterSwipe:)];
         swipe.direction = UISwipeGestureRecognizerDirectionUp;
-        // A private selector on the view is avoided; use a small target object below instead.
+        [host addGestureRecognizer:swipe];
+        objc_setAssociatedObject(host, &MSControlPanKey, swipe, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [swipe release];
-        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(ms_controlCenterPan:)];
-        pan.minimumNumberOfTouches = 1;
-        pan.maximumNumberOfTouches = 1;
-        [host addGestureRecognizer:pan];
-        objc_setAssociatedObject(host, &MSControlPanKey, pan, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [pan release];
     }
 }
 %new
-- (void)ms_controlCenterPan:(UIPanGestureRecognizer *)gesture {
-    if (gesture.state != UIGestureRecognizerStateEnded) return;
-    CGPoint p = [gesture translationInView:[self view]];
-    if (p.y < -70.0f && fabs(p.y) > fabs(p.x) * 1.2f) MSToggleControlPanel([self view]);
+- (void)ms_controlCenterSwipe:(UISwipeGestureRecognizer *)gesture {
+    MSToggleControlPanel([self view]);
 }
 %end
 
