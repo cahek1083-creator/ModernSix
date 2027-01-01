@@ -198,7 +198,7 @@ static void MSControlButton(UIView *panel, NSString *title, CGFloat x, CGFloat y
         _trackLabel.textColor = [UIColor colorWithWhite:1 alpha:0.8];
         _trackLabel.backgroundColor = [UIColor clearColor];
         _trackLabel.font = [UIFont systemFontOfSize:12];
-        _trackLabel.textAlignment = UITextAlignmentCenter;
+        _trackLabel.textAlignment = NSTextAlignmentCenter;
         [self addSubview:_trackLabel];
 
         UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -337,7 +337,7 @@ static void MSPerformSwipeUnlock(void) {
         prompt.font = [UIFont systemFontOfSize:16.0f];
         prompt.textColor = [UIColor whiteColor];
         prompt.backgroundColor = [UIColor clearColor];
-        prompt.textAlignment = UITextAlignmentCenter;
+        prompt.textAlignment = NSTextAlignmentCenter;
         prompt.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.65];
         prompt.shadowOffset = CGSizeMake(0.0f, 1.0f);
         prompt.userInteractionEnabled = NO;
@@ -436,7 +436,7 @@ static void MSPerformSwipeUnlock(void) {
 %hook SBIconView
 - (void)layoutSubviews {
     %orig;
-    MSApplyFlatIconStyle(self);
+    MSApplyFlatIconStyle((UIView *)self);
 }
 %end
 
