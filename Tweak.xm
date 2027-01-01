@@ -7,6 +7,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 
 static char MSUnlockPanKey;
+static char MSUnlockSwipeKey;
 static char MSPromptLabelKey;
 static char MSDockGlassKey;
 static char MSControlPanKey;
@@ -246,13 +247,56 @@ static void MSToggleControlPanel(UIView *host) {
 @interface SBAwayController : NSObject
 + (id)sharedAwayController;
 - (void)attemptUnlock;
+- (void)attemptUnlockFromSource:(int)source;
 - (void)unlockWithSound:(BOOL)sound;
 - (BOOL)isLocked;
+- (BOOL)isDimmed;
+@end
+
+@interface SpringBoard : UIApplication
+- (void)resetIdleTimerAndUndim:(BOOL)undim;
+@end
+
+@interface SBAwayDateView : UIView
 @end
 
 @interface SBAwayView : UIView
 - (void)ms_handleSwipeUp:(UIPanGestureRecognizer *)gesture;
+- (void)ms_handleSwipeGesture:(UISwipeGestureRecognizer *)gesture;
 @end
+
+static void MSClearClockView(UIView *view) {
+    if (![view isKindOfClass:[UIView class]]) return;
+    view.backgroundColor = [UIColor clearColor];
+    view.opaque = NO;
+    view.layer.backgroundColor = [[UIColor clearColor] CGColor];
+    view.layer.borderWidth = 0.0f;
+    view.layer.borderColor = [[UIColor clearColor] CGColor];
+    view.layer.shadowOpacity = 0.0f;
+    view.layer.cornerRadius = 0.0f;
+}
+
+static void MSPerformSwipeUnlock(void) {
+    SBAwayController *controller = [%c(SBAwayController) sharedAwayController];
+    if (!controller) return;
+
+    BOOL wasLocked = [controller isLocked];
+    BOOL wasDimmed = [controller isDimmed];
+    NSLog(@"[ModernSix] swipe unlock requested locked=%d dimmed=%d", wasLocked, wasDimmed);
+    if (!wasLocked && !wasDimmed) return;
+
+    SpringBoard *springboard = (SpringBoard *)[UIApplication sharedApplication];
+    if ([springboard respondsToSelector:@selector(resetIdleTimerAndUndim:)])
+        [springboard resetIdleTimerAndUndim:YES];
+
+    if ([controller respondsToSelector:@selector(attemptUnlockFromSource:)])
+        [controller attemptUnlockFromSource:0];
+    else if ([controller respondsToSelector:@selector(attemptUnlock)])
+        [controller attemptUnlock];
+
+    if ([controller respondsToSelector:@selector(unlockWithSound:)])
+        [controller unlockWithSound:NO];
+}
 
 @interface SBAwayLockBar : UIView
 @end
@@ -264,6 +308,15 @@ static void MSToggleControlPanel(UIView *host) {
 - (void)layoutSubviews {
     %orig;
     self.hidden = MSPreference(@"swipeUnlock", YES);
+}
+%end
+
+%hook SBAwayDateView
+- (void)layoutSubviews {
+    %orig;
+    MSClearClockView(self);
+    MSClearClockView((UIView *)MSObjectIvar(self, "_timeLabel"));
+    MSClearClockView((UIView *)MSObjectIvar(self, "_dateAndTetheringLabel"));
 }
 %end
 
@@ -310,6 +363,20 @@ static void MSToggleControlPanel(UIView *host) {
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [pan release];
     }
+
+    if (!objc_getAssociatedObject(self, &MSUnlockSwipeKey)) {
+        UISwipeGestureRecognizer *swipe =
+            [[UISwipeGestureRecognizer alloc] initWithTarget:self
+                                                      action:@selector(ms_handleSwipeGesture:)];
+        swipe.direction = UISwipeGestureRecognizerDirectionUp;
+        swipe.numberOfTouchesRequired = 1;
+        swipe.cancelsTouchesInView = NO;
+        swipe.delegate = (id<UIGestureRecognizerDelegate>)self;
+        [self addGestureRecognizer:swipe];
+        objc_setAssociatedObject(self, &MSUnlockSwipeKey, swipe,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [swipe release];
+    }
 }
 
 %new
@@ -317,25 +384,26 @@ static void MSToggleControlPanel(UIView *host) {
     if (!MSPreference(@"swipeUnlock", YES)) return;
     if (gesture.state != UIGestureRecognizerStateEnded) return;
     CGPoint movement = [gesture translationInView:self];
-    if (movement.y > -65.0 || fabs(movement.y) < fabs(movement.x) * 1.25) return;
+    if (movement.y > -28.0 || fabs(movement.y) < fabs(movement.x) * 1.10) return;
+    NSLog(@"[ModernSix] pan swipe recognized dy=%f dx=%f", movement.y, movement.x);
+    MSPerformSwipeUnlock();
+}
 
-    SBAwayController *controller = [%c(SBAwayController) sharedAwayController];
-    if (![controller isLocked]) return;
-    if (![controller isLocked]) return;
-
-    // On iOS 6 attemptUnlock alone may only start the lock-screen
-    // transition. unlockWithSound:NO completes the actual unlock.
-    if ([controller respondsToSelector:@selector(attemptUnlock)])
-        [controller attemptUnlock];
-    if ([controller respondsToSelector:@selector(unlockWithSound:)])
-        [controller unlockWithSound:NO];
+%new
+- (void)ms_handleSwipeGesture:(UISwipeGestureRecognizer *)gesture {
+    if (!MSPreference(@"swipeUnlock", YES)) return;
+    if (gesture.state != UIGestureRecognizerStateEnded) return;
+    NSLog(@"[ModernSix] swipe recognizer fired");
+    MSPerformSwipeUnlock();
 }
 
 %new
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
  shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
-    return gestureRecognizer == objc_getAssociatedObject(self, &MSUnlockPanKey) ||
-           otherGestureRecognizer == objc_getAssociatedObject(self, &MSUnlockPanKey);
+    UIGestureRecognizer *pan = objc_getAssociatedObject(self, &MSUnlockPanKey);
+    UIGestureRecognizer *swipe = objc_getAssociatedObject(self, &MSUnlockSwipeKey);
+    return gestureRecognizer == pan || otherGestureRecognizer == pan ||
+           gestureRecognizer == swipe || otherGestureRecognizer == swipe;
 }
 %end
 
