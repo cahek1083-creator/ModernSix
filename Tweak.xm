@@ -45,12 +45,25 @@ static BOOL MSLooksLikeClock(NSString *value) {
 }
 
 static void MSBoldClockLabels(UIView *view) {
-    if (!MSPreference(@"boldClock", YES)) return;
     for (UIView *child in [view subviews]) {
         if ([child isKindOfClass:[UILabel class]]) {
             UILabel *label = (UILabel *)child;
             if (MSLooksLikeClock(label.text)) {
-                label.font = [UIFont boldSystemFontOfSize:label.font.pointSize];
+                if (MSPreference(@"boldClock", YES))
+                    label.font = [UIFont boldSystemFontOfSize:label.font.pointSize];
+
+                // Remove the stock opaque plate/frame behind the lock-screen clock.
+                label.backgroundColor = [UIColor clearColor];
+                label.opaque = NO;
+                UIView *clockContainer = label.superview;
+                if (clockContainer && clockContainer != view) {
+                    clockContainer.backgroundColor = [UIColor clearColor];
+                    clockContainer.opaque = NO;
+                    clockContainer.layer.borderWidth = 0.0f;
+                    clockContainer.layer.borderColor = [[UIColor clearColor] CGColor];
+                    clockContainer.layer.shadowOpacity = 0.0f;
+                    clockContainer.layer.cornerRadius = 0.0f;
+                }
             }
         }
         MSBoldClockLabels(child);
@@ -233,6 +246,7 @@ static void MSToggleControlPanel(UIView *host) {
 @interface SBAwayController : NSObject
 + (id)sharedAwayController;
 - (void)attemptUnlock;
+- (void)unlockWithSound:(BOOL)sound;
 - (BOOL)isLocked;
 @end
 
@@ -289,7 +303,8 @@ static void MSToggleControlPanel(UIView *host) {
                                                     action:@selector(ms_handleSwipeUp:)];
         pan.minimumNumberOfTouches = 1;
         pan.maximumNumberOfTouches = 1;
-        pan.cancelsTouchesInView = YES;
+        pan.cancelsTouchesInView = NO;
+        pan.delegate = (id<UIGestureRecognizerDelegate>)self;
         [self addGestureRecognizer:pan];
         objc_setAssociatedObject(self, &MSUnlockPanKey, pan,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -306,9 +321,21 @@ static void MSToggleControlPanel(UIView *host) {
 
     SBAwayController *controller = [%c(SBAwayController) sharedAwayController];
     if (![controller isLocked]) return;
-    if ([controller respondsToSelector:@selector(attemptUnlock)]) {
+    if (![controller isLocked]) return;
+
+    // On iOS 6 attemptUnlock alone may only start the lock-screen
+    // transition. unlockWithSound:NO completes the actual unlock.
+    if ([controller respondsToSelector:@selector(attemptUnlock)])
         [controller attemptUnlock];
-    }
+    if ([controller respondsToSelector:@selector(unlockWithSound:)])
+        [controller unlockWithSound:NO];
+}
+
+%new
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    return gestureRecognizer == objc_getAssociatedObject(self, &MSUnlockPanKey) ||
+           otherGestureRecognizer == objc_getAssociatedObject(self, &MSUnlockPanKey);
 }
 %end
 
